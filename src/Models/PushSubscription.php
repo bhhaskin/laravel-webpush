@@ -40,15 +40,24 @@ class PushSubscription extends Model
     }
 
     /**
-     * Shape consumed by minishlink/web-push Subscription::create().
+     * Shape consumed by minishlink/web-push Subscription::create(). The
+     * contentEncoding key is omitted when unset so the library chooses the
+     * modern default (aes128gcm, RFC 8291) rather than legacy aesgcm.
+     *
+     * @return array<string, string>
      */
     public function toSubscriptionArray(): array
     {
-        return [
+        $payload = [
             'endpoint' => $this->endpoint,
             'publicKey' => $this->p256dh_key,
             'authToken' => $this->auth_token,
-            'contentEncoding' => $this->content_encoding ?: 'aesgcm',
         ];
+
+        if (! empty($this->content_encoding)) {
+            $payload['contentEncoding'] = $this->content_encoding;
+        }
+
+        return $payload;
     }
 }

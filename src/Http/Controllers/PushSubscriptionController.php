@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Bhhaskin\LaravelWebpush\Http\Controllers;
 
 use Bhhaskin\LaravelWebpush\Concerns\HasPushSubscriptions;
-use Illuminate\Contracts\Auth\Factory as AuthFactory;
+use Bhhaskin\LaravelWebpush\Exceptions\EndpointAlreadyRegistered;
+use Bhhaskin\LaravelWebpush\Rules\PushEndpoint;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,6 @@ class PushSubscriptionController extends Controller
 {
     public function __construct(
         protected Config $config,
-        protected AuthFactory $auth,
     ) {
     }
 
@@ -32,7 +32,7 @@ class PushSubscriptionController extends Controller
     public function subscribe(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'endpoint' => ['required', 'string', 'max:500'],
+            'endpoint' => ['required', 'string', 'max:500', new PushEndpoint()],
             'keys.p256dh' => ['required', 'string'],
             'keys.auth' => ['required', 'string'],
             'content_encoding' => ['sometimes', 'string', 'max:32'],
@@ -40,13 +40,17 @@ class PushSubscriptionController extends Controller
 
         $notifiable = $this->resolveNotifiable($request);
 
-        $notifiable->addPushSubscription(
-            endpoint: $data['endpoint'],
-            p256dhKey: $data['keys']['p256dh'],
-            authToken: $data['keys']['auth'],
-            contentEncoding: $data['content_encoding'] ?? null,
-            userAgent: $request->userAgent(),
-        );
+        try {
+            $notifiable->addPushSubscription(
+                endpoint: $data['endpoint'],
+                p256dhKey: $data['keys']['p256dh'],
+                authToken: $data['keys']['auth'],
+                contentEncoding: $data['content_encoding'] ?? null,
+                userAgent: $request->userAgent(),
+            );
+        } catch (EndpointAlreadyRegistered $e) {
+            abort(409, $e->getMessage());
+        }
 
         return new JsonResponse(['message' => 'Subscribed.'], 201);
     }

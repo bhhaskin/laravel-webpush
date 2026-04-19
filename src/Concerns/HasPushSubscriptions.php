@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bhhaskin\LaravelWebpush\Concerns;
 
+use Bhhaskin\LaravelWebpush\Exceptions\EndpointAlreadyRegistered;
 use Bhhaskin\LaravelWebpush\Models\PushSubscription;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -41,12 +42,15 @@ trait HasPushSubscriptions
         /** @var class-string<PushSubscription> $model */
         $model = config('webpush.model', PushSubscription::class);
 
+        $existing = $model::query()->where('endpoint', $endpoint)->first();
+        if ($existing !== null && ! $this->ownsPushSubscription($existing)) {
+            throw EndpointAlreadyRegistered::forEndpoint($endpoint);
+        }
+
         /** @var PushSubscription $subscription */
-        $subscription = $model::updateOrCreate(
+        $subscription = $this->pushSubscriptions()->updateOrCreate(
             ['endpoint' => $endpoint],
             [
-                'owner_type' => $this->getMorphClass(),
-                'owner_id' => $this->getKey(),
                 'p256dh_key' => $p256dhKey,
                 'auth_token' => $authToken,
                 'content_encoding' => $contentEncoding,
@@ -55,6 +59,12 @@ trait HasPushSubscriptions
         );
 
         return $subscription;
+    }
+
+    protected function ownsPushSubscription(PushSubscription $subscription): bool
+    {
+        return $subscription->owner_type === $this->getMorphClass()
+            && (string) $subscription->owner_id === (string) $this->getKey();
     }
 
     public function removePushSubscription(string $endpoint): void

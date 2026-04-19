@@ -64,6 +64,46 @@ it('validates subscribe payload', function () {
         ->assertStatus(422);
 });
 
+it('rejects non-https subscribe endpoints', function () {
+    $user = makeUserForController();
+
+    $this->actingAs($user)
+        ->postJson('/api/push-subscriptions', [
+            'endpoint' => 'http://fcm.googleapis.com/fcm/send/abc',
+            'keys' => ['p256dh' => 'p', 'auth' => 'a'],
+        ])
+        ->assertStatus(422);
+});
+
+it('rejects subscribe endpoints that target private IPs', function () {
+    $user = makeUserForController();
+
+    $this->actingAs($user)
+        ->postJson('/api/push-subscriptions', [
+            'endpoint' => 'https://127.0.0.1/steal',
+            'keys' => ['p256dh' => 'p', 'auth' => 'a'],
+        ])
+        ->assertStatus(422);
+});
+
+it('returns 409 when another user already owns the endpoint', function () {
+    $original = makeUserForController();
+    $attacker = makeUserForController();
+
+    $original->addPushSubscription('https://fcm.googleapis.com/fcm/send/abc', 'p', 'a');
+
+    $this->actingAs($attacker)
+        ->postJson('/api/push-subscriptions', [
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/abc',
+            'keys' => ['p256dh' => 'p-attacker', 'auth' => 'a-attacker'],
+        ])
+        ->assertStatus(409);
+
+    $row = PushSubscription::first();
+    expect($row->owner_id)->toBe($original->getKey());
+    expect($row->p256dh_key)->toBe('p');
+});
+
 it('removes a subscription by endpoint', function () {
     $user = makeUserForController();
     $user->addPushSubscription('https://push/1', 'p', 'a');

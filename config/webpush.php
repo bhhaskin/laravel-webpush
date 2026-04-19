@@ -55,7 +55,7 @@ return [
     'routes' => [
         'enabled' => true,
         'prefix' => 'api/push-subscriptions',
-        'middleware' => ['api', 'auth:sanctum'],
+        'middleware' => ['api', 'auth'],
         'controller' => PushSubscriptionController::class,
     ],
 

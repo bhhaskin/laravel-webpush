@@ -38,10 +38,10 @@ class WebPushChannel
         /** @var WebPushMessage $message */
         $message = $notification->toWebPush($notifiable, $notification);
 
-        $payload = json_encode($message->toPayload(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        if ($payload === false) {
-            return;
-        }
+        $payload = json_encode(
+            $message->toPayload(),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        );
 
         $options = array_merge(
             array_filter((array) $this->config->get('webpush.options', []), fn ($v) => $v !== null),
@@ -98,23 +98,12 @@ class WebPushChannel
             return [];
         }
 
-        $items = is_iterable($routed) ? iterator_to_array($this->iterate($routed)) : [$routed];
+        $items = is_iterable($routed) ? iterator_to_array($routed, false) : [$routed];
 
         return array_values(array_filter(
             $items,
             fn ($item): bool => $item instanceof PushSubscription,
         ));
-    }
-
-    /**
-     * @param  iterable<mixed>  $items
-     * @return iterable<mixed>
-     */
-    protected function iterate(iterable $items): iterable
-    {
-        foreach ($items as $item) {
-            yield $item;
-        }
     }
 
     protected function buildClient(): WebPush

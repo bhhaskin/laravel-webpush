@@ -1,7 +1,7 @@
 {
     "name": "bhhaskin/laravel-webpush",
     "description": "Web push notification channel for Laravel. VAPID-signed browser push delivered via Laravel's Notification system.",
-    "version": "0.1.2",
+    "version": "0.2.0",
     "type": "library",
     "license": "MIT",
     "authors": [
